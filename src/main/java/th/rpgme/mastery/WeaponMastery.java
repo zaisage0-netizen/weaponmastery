@@ -6,6 +6,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -38,20 +39,43 @@ public class WeaponMastery {
     static final int MAX_LEVEL = 50;
     static final String TAG = "weaponmastery_xp";
 
-    record Grade(String name, ChatFormatting color, String lore) {}
+    record Grade(String name, ChatFormatting color, int from, int to, String lore) {}
 
     static final Grade[] GRADES = {
-        new Grade("ดาบสามัญ (Common)", ChatFormatting.GRAY, "เหล็กธรรมดาที่ยังไม่รู้จักมือเจ้าของ"),
-        new Grade("ดาบชั้นดี (Fine)", ChatFormatting.WHITE, "คมเริ่มตอบรับจังหวะของผู้ใช้"),
-        new Grade("ดาบชั้นยอด (Master)", ChatFormatting.GREEN, "ผ่านการต่อสู้จนช่างตีดาบยังต้องยอมรับ"),
-        new Grade("ดาบชั้นเลิศ (Superior)", ChatFormatting.AQUA, "นักเดินทางเริ่มเล่าขานถึงคมดาบนี้"),
-        new Grade("ดาบชั้นสูง (Noble)", ChatFormatting.BLUE, "ศักดิ์ศรีของนักรบสถิตอยู่ในใบดาบ"),
-        new Grade("ดาบราชัน (Royal)", ChatFormatting.DARK_PURPLE, "คู่ควรแก่มือของผู้ปกครองสนามรบ"),
-        new Grade("ดาบจักรพรรดิ (Imperial)", ChatFormatting.LIGHT_PURPLE, "เพียงชักออกจากฝัก ศัตรูก็ชะงัก"),
-        new Grade("ดาบตำนาน (Legendary)", ChatFormatting.GOLD, "ชื่อของมันถูกจารึกไว้ข้ามยุคสมัย"),
-        new Grade("ดาบเทพนิยาย (Mythical)", ChatFormatting.RED, "ผู้คนไม่แน่ใจว่ามันมีอยู่จริง จนได้เห็นกับตา"),
-        new Grade("ดาบศักดิ์สิทธิ์ (Divine)", ChatFormatting.YELLOW, "ดาบกับผู้ใช้หลอมเป็นหนึ่งเดียว")
+        new Grade("Common Grade",    ChatFormatting.GRAY,         0x9E9E9E, 0x9E9E9E, "Plain steel that does not yet know its owner."),
+        new Grade("Fine Grade",      ChatFormatting.WHITE,        0xF5F5F5, 0xF5F5F5, "The edge begins to answer your rhythm."),
+        new Grade("Master Grade",    ChatFormatting.GREEN,        0x55FF7F, 0x55FF7F, "Battles have tempered it beyond a smith's craft."),
+        new Grade("Superior Grade",  ChatFormatting.AQUA,         0x55FFFF, 0x3FBFFF, "Travellers have started to speak of this blade."),
+        new Grade("Noble Grade",     ChatFormatting.BLUE,         0x5599FF, 0x5555FF, "A warrior's pride lives within the steel."),
+        new Grade("Royal Grade",     ChatFormatting.DARK_PURPLE,  0x8A4DFF, 0xD26BFF, "Worthy of the ruler of a battlefield."),
+        new Grade("Imperial Grade",  ChatFormatting.LIGHT_PURPLE, 0xFF5FD2, 0xB76BFF, "Drawing it alone makes enemies hesitate."),
+        new Grade("Legendary Grade", ChatFormatting.GOLD,         0xFF9D00, 0xFFE066, "Its name is carved across the ages."),
+        new Grade("Mythical Grade",  ChatFormatting.RED,          0xFF2D55, 0xFF9D3B, "Few believe it exists until they see it."),
+        new Grade("Divine Grade",    ChatFormatting.YELLOW,       0xFFF3A6, 0xFFFFFF, "Blade and wielder have become one.")
     };
+
+    static final String[] ROMAN = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+
+    // ไล่สีทีละตัวอักษร ขั้น 8 ขึ้นไปสีจะไหล
+    static MutableComponent fancy(String text, int g, boolean bold) {
+        Grade grade = GRADES[g - 1];
+        MutableComponent out = Component.empty();
+        double shift = g >= 8 ? (System.currentTimeMillis() % 2000) / 2000.0 : 0;
+        for (int i = 0; i < text.length(); i++) {
+            double t = (double) i / Math.max(1, text.length() - 1);
+            if (g >= 8) t = (t + shift) % 1.0;
+            t = 1 - Math.abs(1 - 2 * t);   // ไปแล้วกลับ ไม่มีรอยต่อ
+            int rgb = 0;
+            for (int bits = 16; bits >= 0; bits -= 8) {
+                int a = (grade.from() >> bits) & 0xFF, b = (grade.to() >> bits) & 0xFF;
+                rgb |= (int) (a + (b - a) * t) << bits;
+            }
+            int color = rgb;
+            out.append(Component.literal(String.valueOf(text.charAt(i)))
+                    .withStyle(style -> style.withColor(color).withBold(bold).withItalic(false)));
+        }
+        return out;
+    }
 
     static final ResourceLocation SPEED_ID = ResourceLocation.fromNamespaceAndPath("weaponmastery", "attack_speed");
 
@@ -102,17 +126,36 @@ public class WeaponMastery {
         int g = grade(p[0]);
         Grade now = GRADES[g - 1];
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("ขั้น " + g + " " + now.name()).withStyle(now.color(), ChatFormatting.BOLD));
-        lines.add(Component.literal(now.lore()).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
-        String progressText = p[0] >= MAX_LEVEL ? "เต็มแล้ว" : p[1] + "/" + need(p[0]) + " XP";
-        lines.add(Component.literal("ความชำนาญเลเวล " + p[0] + " (" + progressText + ")").withStyle(ChatFormatting.GRAY));
-        lines.add(Component.literal("ดาเมจ +" + Math.round((g - 1) * DAMAGE_PER_GRADE * 100)
-                + "%  ความเร็วตี +" + Math.round((g - 1) * SPEED_PER_GRADE * 100) + "%").withStyle(now.color()));
-        if (g < GRADES.length) {
-            lines.add(Component.literal("เงื่อนไขขั้นถัดไป: ใช้อาวุธนี้ฆ่ามอนจนถึงเลเวล " + g * LEVELS_PER_GRADE)
-                    .withStyle(ChatFormatting.GRAY));
-        }
+        lines.add(fancy("◆ " + now.name() + " ◆  " + ROMAN[g - 1], g, true));
+        lines.add(fancy("★".repeat(g), g, false)
+                .append(Component.literal("☆".repeat(GRADES.length - g)).withStyle(ChatFormatting.DARK_GRAY)));
+        lines.add(Component.literal(now.lore()).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        lines.add(divider());
+
+        boolean max = p[0] >= MAX_LEVEL;
+        int filled = max ? 20 : p[1] * 20 / need(p[0]);
+        lines.add(label("Mastery  ", "Lv. " + p[0] + (max ? "  MAX" : "  (" + p[1] + "/" + need(p[0]) + " XP)")));
+        lines.add(fancy("|".repeat(filled), g, true)
+                .append(Component.literal("|".repeat(20 - filled)).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.BOLD)));
+        lines.add(label("⚔ Damage        ", "+" + Math.round((g - 1) * DAMAGE_PER_GRADE * 100) + "%"));
+        lines.add(label("⚡ Attack Speed  ", "+" + Math.round((g - 1) * SPEED_PER_GRADE * 100) + "%"));
+        lines.add(divider());
+
+        lines.add(g < GRADES.length
+                ? Component.literal("Next: ").withStyle(ChatFormatting.DARK_GRAY)
+                    .append(Component.literal(GRADES[g].name()).withStyle(GRADES[g].color()))
+                    .append(Component.literal(" at Lv. " + g * LEVELS_PER_GRADE).withStyle(ChatFormatting.DARK_GRAY))
+                : fancy("✦ The highest grade ✦", g, true));
         return lines;
+    }
+
+    static Component divider() {
+        return Component.literal("────────────────").withStyle(ChatFormatting.DARK_GRAY);
+    }
+
+    static Component label(String name, String value) {
+        return Component.literal(name).withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(value).withStyle(ChatFormatting.WHITE));
     }
 
     private void onDamage(LivingIncomingDamageEvent event) {
@@ -137,9 +180,10 @@ public class WeaponMastery {
 
         int g = grade(progress(after)[0]);
         if (g > grade(progress(before)[0])) {
-            player.sendSystemMessage(Component.empty().append(weapon.getHoverName())
-                    .append(" เลื่อนเป็นขั้น " + g + " " + GRADES[g - 1].name())
-                    .withStyle(GRADES[g - 1].color()));
+            player.sendSystemMessage(fancy("✦ GRADE UP! ✦ ", g, true)
+                    .append(weapon.getHoverName().copy().withStyle(GRADES[g - 1].color()))
+                    .append(Component.literal(" is now ").withStyle(ChatFormatting.GRAY))
+                    .append(fancy(GRADES[g - 1].name(), g, true)));
         }
     }
 
@@ -171,7 +215,7 @@ public class WeaponMastery {
         int xp = tag.getInt(TAG);
         List<Component> tooltip = event.getToolTip();
         if (tooltip.isEmpty()) return;
-        tooltip.set(0, tooltip.get(0).copy().withStyle(GRADES[grade(progress(xp)[0]) - 1].color()));
+        tooltip.set(0, fancy(stack.getHoverName().getString(), grade(progress(xp)[0]), true));
         tooltip.addAll(1, describe(xp));
     }
 
@@ -180,7 +224,7 @@ public class WeaponMastery {
             ServerPlayer player = context.getSource().getPlayerOrException();
             ItemStack weapon = player.getMainHandItem();
             if (!isWeapon(weapon)) {
-                player.sendSystemMessage(Component.literal("ถืออาวุธไว้ในมือก่อน"));
+                player.sendSystemMessage(Component.literal("Hold a weapon first."));
                 return 0;
             }
             describe(data(player).getInt(key(weapon))).forEach(player::sendSystemMessage);
