@@ -51,11 +51,24 @@ public class TooltipFrame {
                 event.getScreenWidth(), event.getScreenHeight(), event.getX(), event.getY(), w, h);
 
         int left = pos.x() - 5, top = pos.y() - 5, right = pos.x() + w + 5, bottom = pos.y() + h + 5;
-        int mid = (left + right) / 2;
         WeaponMastery.Grade grade = WeaponMastery.GRADES[g - 1];
         int main = 0xFF000000 | grade.from();
         int accent = 0xFF000000 | grade.to();
         GuiGraphics gui = event.getGraphics();
+
+        long time = System.currentTimeMillis();
+        // ขั้น 5+: ออร่าเต้นช้าๆ
+        if (g >= 5) aura(gui, left, top, right, bottom, grade.from(), g, time);
+        // ขั้น 6+: โซ่ตามขอบ
+        if (g >= 6) chains(gui, left, top, right, bottom);
+        // ขั้น 8+: หมุดโลหะสลักกลางขอบทั้งสี่
+        if (g >= 8) {
+            int mx = (left + right) / 2, my = (top + bottom) / 2;
+            plate(gui, mx, top, main);
+            plate(gui, mx, bottom, main);
+            plate(gui, left, my, main);
+            plate(gui, right, my, main);
+        }
 
         // ขั้น 4+: มุมรูปตัว L
         corner(gui, left, top, 1, 1, main);
@@ -63,62 +76,105 @@ public class TooltipFrame {
         corner(gui, left, bottom, 1, -1, accent);
         corner(gui, right, bottom, -1, -1, accent);
 
-        int white = 0xFFF0F4FF;
-        int cy = top - 3;
+        // ขั้น 5+: แสงวิ่งตามขอบ
+        if (g >= 5) runningLight(gui, left, top, right, bottom, g, time);
+        // ขั้น 7+: ถ่านไฟและละอองลอยขึ้น
+        if (g >= 7) embers(gui, left, top, right, bottom, grade.from(), g, time);
+    }
 
-        // ขั้น 8+: ปีกใบมีดหลังตราดาบ
-        if (g >= 8) {
-            for (int side = -1; side <= 1; side += 2) {
-                for (int f = 0; f < 4; f++) {
-                    int y = cy - 6 + f * 3, len = 22 - f * 4;
-                    rect(gui, mid + side * 8, y, mid + side * (8 + len), y + 2, f % 2 == 0 ? main : accent);
-                    rect(gui, mid + side * (8 + len), y - 1, mid + side * (11 + len), y + 1, white);
-                }
+    static void aura(GuiGraphics gui, int left, int top, int right, int bottom, int rgb, int g, long time) {
+        double pulse = 0.5 + 0.5 * Math.sin(time / 600.0);
+        int layers = 2 + (g - 5) / 2;
+        for (int i = 1; i <= layers; i++) {
+            int color = (int) ((40 + 70 * pulse) / i) << 24 | rgb;
+            int l = left - i * 2, t = top - i * 2, r = right + i * 2, b = bottom + i * 2;
+            rect(gui, l, t, r, t + 2, color);
+            rect(gui, l, b - 2, r, b, color);
+            rect(gui, l, t + 2, l + 2, b - 2, color);
+            rect(gui, r - 2, t + 2, r, b - 2, color);
+        }
+    }
+
+    static void chains(GuiGraphics gui, int left, int top, int right, int bottom) {
+        for (int x = left + 12, i = 0; x + 6 <= right - 12; x += 5, i++) {
+            link(gui, x, top, i, true);
+            link(gui, x, bottom, i, true);
+        }
+        for (int y = top + 12, i = 0; y + 6 <= bottom - 12; y += 5, i++) {
+            link(gui, left, y, i, false);
+            link(gui, right, y, i, false);
+        }
+    }
+
+    // ข้อโซ่สลับกัน: วงหันหน้า กับ วงหันข้าง
+    static void link(GuiGraphics gui, int x, int y, int i, boolean horizontal) {
+        int iron = 0xFF8A8A86, shadow = 0xFF45453F;
+        int length = 6, half = i % 2 == 0 ? 2 : 1;
+        if (horizontal) {
+            rect(gui, x, y - half, x + length, y - half + 1, iron);
+            rect(gui, x, y + half, x + length, y + half + 1, shadow);
+            if (i % 2 == 0) {
+                rect(gui, x, y - 1, x + 1, y + 2, iron);
+                rect(gui, x + length - 1, y - 1, x + length, y + 2, shadow);
+            }
+        } else {
+            rect(gui, x - half, y, x - half + 1, y + length, iron);
+            rect(gui, x + half, y, x + half + 1, y + length, shadow);
+            if (i % 2 == 0) {
+                rect(gui, x - 1, y, x + 2, y + 1, iron);
+                rect(gui, x - 1, y + length - 1, x + 2, y + length, shadow);
             }
         }
-        // ขั้น 5+: ดาบไขว้กลางขอบบน
-        if (g >= 5) {
-            crossedSword(gui, mid, cy, 1, white, main);
-            crossedSword(gui, mid, cy, -1, white, main);
-            diamond(gui, mid, cy, 3, accent);
+    }
+
+    // หมุดสี่เหลี่ยมข้าวหลามตัด สลักร่องกลาง
+    static void plate(GuiGraphics gui, int x, int y, int color) {
+        for (int i = -4; i <= 4; i++) {
+            int half = 4 - Math.abs(i);
+            rect(gui, x - half, y + i, x + half + 1, y + i + 1, color);
         }
-        // ขั้น 6+: ดาบแนวนอนคู่ที่ขอบล่าง
-        if (g >= 6) {
-            for (int side = -1; side <= 1; side += 2) {
-                rect(gui, mid + side * 4, bottom - 2, mid + side * 9, bottom, accent);      // ด้าม
-                rect(gui, mid + side * 9, bottom - 5, mid + side * 11, bottom + 3, main);   // กระบัง
-                rect(gui, mid + side * 11, bottom - 2, mid + side * 30, bottom, white);     // ใบ
-                rect(gui, mid + side * 30, bottom - 1, mid + side * 34, bottom, white);     // ปลาย
-            }
-            diamond(gui, mid, bottom - 1, 3, main);
-        }
-        // ขั้น 7+: ดาบใหญ่ขนาบสองข้าง
-        if (g >= 7) {
-            sideSword(gui, left - 6, top, bottom, white, main, accent);
-            sideSword(gui, right + 6, top, bottom, white, main, accent);
-        }
-        // ขั้น 10: มงกุฎเหนือดาบไขว้
-        if (g >= 10) {
-            int y = cy - 16;
-            rect(gui, mid - 8, y, mid + 9, y + 3, main);
-            for (int x = -8; x <= 6; x += 7) {
-                rect(gui, mid + x, y - 4, mid + x + 3, y, main);
-                diamond(gui, mid + x + 1, y - 6, 1, white);
-            }
-        }
-        // ขั้น 10: ประกายแสงวิ่งรอบกรอบ
-        if (g >= 10) {
-            int width = right - left, height = bottom - top;
-            int around = 2 * (width + height);
-            for (int i = 0; i < 4; i++) {
-                int d = (int) ((System.currentTimeMillis() / 12 + (long) i * around / 4) % around);
+        rect(gui, x - 1, y - 1, x + 2, y + 2, 0xFF2A2620);
+        rect(gui, x, y, x + 1, y + 1, 0xFFD8CFB8);
+    }
+
+    static void runningLight(GuiGraphics gui, int left, int top, int right, int bottom, int g, long time) {
+        int width = right - left, height = bottom - top;
+        int around = 2 * (width + height);
+        if (around <= 0) return;
+        int count = 1 + (g - 5) / 2;
+        for (int i = 0; i < count; i++) {
+            long head = time / 14 + (long) i * around / count;
+            for (int tail = 0; tail < 12; tail++) {
+                int d = (int) Math.floorMod(head - tail * 2, (long) around);
                 int x, y;
                 if (d < width) { x = left + d; y = top; }
                 else if (d < width + height) { x = right; y = top + d - width; }
                 else if (d < 2 * width + height) { x = right - (d - width - height); y = bottom; }
                 else { x = left; y = bottom - (d - 2 * width - height); }
-                diamond(gui, x, y, 2, 0xFFFFFFFF);
+                rect(gui, x - 1, y - 1, x + 1, y + 1, (220 - tail * 18) << 24 | 0xFFE9B0);
             }
+        }
+    }
+
+    // ตำแหน่งคำนวณจากเวลา จึงไม่ต้องเก็บสถานะอนุภาค และไม่ลอยทับข้อความ
+    static void embers(GuiGraphics gui, int left, int top, int right, int bottom, int rgb, int g, long time) {
+        int count = (g - 6) * 9;
+        for (int i = 0; i < count; i++) {
+            int period = 2200 + i * 373 % 1600;
+            float phase = ((time + i * 977L) % period) / (float) period;
+            int sway = (int) Math.round(Math.sin(phase * 6.28 + i) * 2);
+            int x, y;
+            if (i % 3 == 0) {          // เหนือขอบบน
+                x = left + i * 53 % Math.max(1, right - left) + sway;
+                y = top - 4 - (int) (phase * 24);
+            } else {                   // สองข้าง
+                int out = 5 + i * 7 % 13;
+                x = (i % 3 == 1 ? left - out : right + out) + sway;
+                y = bottom - (int) (phase * (bottom - top + 12));
+            }
+            int base = i % 5 == 0 ? rgb : i % 2 == 0 ? 0xE08A3A : 0xB8432A;
+            int size = i % 4 == 0 ? 2 : 1;
+            rect(gui, x, y, x + size, y + size, (int) ((1 - phase) * 255) << 24 | base);
         }
     }
 
@@ -129,36 +185,5 @@ public class TooltipFrame {
     static void corner(GuiGraphics gui, int x, int y, int dx, int dy, int color) {
         rect(gui, x, y, x + dx * 9, y + dy * 2, color);
         rect(gui, x, y, x + dx * 2, y + dy * 9, color);
-    }
-
-    // ดาบเฉียง ด้ามอยู่ล่าง ปลายชี้ขึ้นไปฝั่งตรงข้าม
-    static void crossedSword(GuiGraphics gui, int cx, int cy, int dir, int blade, int hilt) {
-        for (int i = -10; i <= 11; i++) {
-            int x = cx + dir * i, y = cy - i;
-            rect(gui, x, y, x + 2, y + 2, i < -5 ? hilt : blade);
-        }
-        for (int k = -3; k <= 3; k++) {          // กระบังดาบ ตั้งฉากกับใบ
-            int x = cx + dir * (-5 + k), y = cy + 5 + k;
-            rect(gui, x, y, x + 2, y + 2, hilt);
-        }
-        diamond(gui, cx - dir * 11, cy + 11, 2, hilt);
-    }
-
-    static void sideSword(GuiGraphics gui, int x, int top, int bottom, int blade, int hilt, int gem) {
-        diamond(gui, x, top - 2, 2, gem);                          // หัวด้าม
-        rect(gui, x - 1, top, x + 2, top + 7, hilt);               // ด้าม
-        rect(gui, x - 5, top + 7, x + 6, top + 9, gem);            // กระบัง
-        rect(gui, x - 2, top + 9, x + 3, bottom - 4, hilt);        // ใบ
-        rect(gui, x, top + 9, x + 1, bottom - 4, blade);           // สันดาบ
-        for (int i = 0; i < 3; i++) {                              // ปลายแหลม
-            rect(gui, x - 2 + i, bottom - 4 + i * 2, x + 3 - i, bottom - 2 + i * 2, blade);
-        }
-    }
-
-    static void diamond(GuiGraphics gui, int x, int y, int r, int color) {
-        for (int i = -r; i <= r; i++) {
-            int half = r - Math.abs(i);
-            rect(gui, x - half, y + i, x + half + 1, y + i + 1, color);
-        }
     }
 }

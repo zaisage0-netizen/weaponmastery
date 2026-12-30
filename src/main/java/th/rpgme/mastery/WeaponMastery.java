@@ -42,28 +42,26 @@ public class WeaponMastery {
     record Grade(String name, ChatFormatting color, int from, int to, String lore) {}
 
     static final Grade[] GRADES = {
-        new Grade("Common Grade",    ChatFormatting.GRAY,         0x9E9E9E, 0x9E9E9E, "Plain steel that does not yet know its owner."),
-        new Grade("Fine Grade",      ChatFormatting.WHITE,        0xF5F5F5, 0xF5F5F5, "The edge begins to answer your rhythm."),
-        new Grade("Master Grade",    ChatFormatting.GREEN,        0x55FF7F, 0x55FF7F, "Battles have tempered it beyond a smith's craft."),
-        new Grade("Superior Grade",  ChatFormatting.AQUA,         0x55FFFF, 0x3FBFFF, "Travellers have started to speak of this blade."),
-        new Grade("Noble Grade",     ChatFormatting.BLUE,         0x5599FF, 0x5555FF, "A warrior's pride lives within the steel."),
-        new Grade("Royal Grade",     ChatFormatting.DARK_PURPLE,  0x8A4DFF, 0xD26BFF, "Worthy of the ruler of a battlefield."),
-        new Grade("Imperial Grade",  ChatFormatting.LIGHT_PURPLE, 0xFF5FD2, 0xB76BFF, "Drawing it alone makes enemies hesitate."),
-        new Grade("Legendary Grade", ChatFormatting.GOLD,         0xFF9D00, 0xFFE066, "Its name is carved across the ages."),
-        new Grade("Mythical Grade",  ChatFormatting.RED,          0xFF2D55, 0xFF9D3B, "Few believe it exists until they see it."),
-        new Grade("Divine Grade",    ChatFormatting.YELLOW,       0xFFF3A6, 0xFFFFFF, "Blade and wielder have become one.")
+        new Grade("Common Grade",    ChatFormatting.GRAY,         0x8A8A86, 0x72726E, "Plain steel that does not yet know its owner."),
+        new Grade("Fine Grade",      ChatFormatting.WHITE,        0xC9C5BA, 0x9C998F, "The edge begins to answer your rhythm."),
+        new Grade("Master Grade",    ChatFormatting.GREEN,        0x8FA876, 0x66825A, "Battles have tempered it beyond a smith's craft."),
+        new Grade("Superior Grade",  ChatFormatting.AQUA,         0x7F9DA8, 0x5A7A86, "Travellers have started to speak of this blade."),
+        new Grade("Noble Grade",     ChatFormatting.BLUE,         0x8A91BD, 0x6A72A0, "A warrior's pride lives within the steel."),
+        new Grade("Royal Grade",     ChatFormatting.DARK_PURPLE,  0xA87BAD, 0x85598C, "Worthy of the ruler of a battlefield."),
+        new Grade("Imperial Grade",  ChatFormatting.LIGHT_PURPLE, 0xC0758A, 0x945065, "Drawing it alone makes enemies hesitate."),
+        new Grade("Legendary Grade", ChatFormatting.GOLD,         0xC9A24B, 0x967630, "Its name is carved across the ages."),
+        new Grade("Mythical Grade",  ChatFormatting.RED,          0xC4453C, 0x962A27, "Few believe it exists until they see it."),
+        new Grade("Divine Grade",    ChatFormatting.YELLOW,       0xEBDDAE, 0xB8964F, "Blade and wielder have become one.")
     };
 
     static final String[] ROMAN = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
 
-    // ไล่สีทีละตัวอักษร ขั้น 8 ขึ้นไปสีจะไหล
+    // ไล่สีทีละตัวอักษร
     static MutableComponent fancy(String text, int g, boolean bold) {
         Grade grade = GRADES[g - 1];
         MutableComponent out = Component.empty();
-        double shift = g >= 8 ? (System.currentTimeMillis() % 2000) / 2000.0 : 0;
         for (int i = 0; i < text.length(); i++) {
             double t = (double) i / Math.max(1, text.length() - 1);
-            if (g >= 8) t = (t + shift) % 1.0;
             t = 1 - Math.abs(1 - 2 * t);   // ไปแล้วกลับ ไม่มีรอยต่อ
             int rgb = 0;
             for (int bits = 16; bits >= 0; bits -= 8) {
@@ -126,36 +124,36 @@ public class WeaponMastery {
         int g = grade(p[0]);
         Grade now = GRADES[g - 1];
         List<Component> lines = new ArrayList<>();
-        lines.add(fancy("◆ " + now.name() + " ◆  " + ROMAN[g - 1], g, true));
-        lines.add(fancy("★".repeat(g), g, false)
-                .append(Component.literal("☆".repeat(GRADES.length - g)).withStyle(ChatFormatting.DARK_GRAY)));
+        lines.add(fancy("— " + now.name() + " · " + ROMAN[g - 1] + " —", g, true));
+        lines.add(fancy("◆".repeat(g), g, false)
+                .append(Component.literal("◇".repeat(GRADES.length - g)).withStyle(ChatFormatting.DARK_GRAY)));
         lines.add(Component.literal(now.lore()).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         lines.add(divider());
 
         boolean max = p[0] >= MAX_LEVEL;
         int filled = max ? 20 : p[1] * 20 / need(p[0]);
         lines.add(label("Mastery  ", "Lv. " + p[0] + (max ? "  MAX" : "  (" + p[1] + "/" + need(p[0]) + " XP)")));
-        lines.add(fancy("|".repeat(filled), g, true)
-                .append(Component.literal("|".repeat(20 - filled)).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.BOLD)));
-        lines.add(label("⚔ Damage        ", "+" + Math.round((g - 1) * DAMAGE_PER_GRADE * 100) + "%"));
-        lines.add(label("⚡ Attack Speed  ", "+" + Math.round((g - 1) * SPEED_PER_GRADE * 100) + "%"));
+        lines.add(fancy("━".repeat(filled), g, true)
+                .append(Component.literal("━".repeat(20 - filled)).withStyle(style -> style.withColor(0x3A352C).withBold(true))));
+        lines.add(label("Damage        ", "+" + Math.round((g - 1) * DAMAGE_PER_GRADE * 100) + "%"));
+        lines.add(label("Attack Speed  ", "+" + Math.round((g - 1) * SPEED_PER_GRADE * 100) + "%"));
         lines.add(divider());
 
         lines.add(g < GRADES.length
                 ? Component.literal("Next: ").withStyle(ChatFormatting.DARK_GRAY)
-                    .append(Component.literal(GRADES[g].name()).withStyle(GRADES[g].color()))
+                    .append(Component.literal(GRADES[g].name()).withStyle(style -> style.withColor(GRADES[g].from())))
                     .append(Component.literal(" at Lv. " + g * LEVELS_PER_GRADE).withStyle(ChatFormatting.DARK_GRAY))
-                : fancy("✦ The highest grade ✦", g, true));
+                : fancy("— The highest grade —", g, true));
         return lines;
     }
 
     static Component divider() {
-        return Component.literal("────────────────").withStyle(ChatFormatting.DARK_GRAY);
+        return Component.literal("────────────────").withStyle(style -> style.withColor(0x5A4A32));
     }
 
     static Component label(String name, String value) {
-        return Component.literal(name).withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(value).withStyle(ChatFormatting.WHITE));
+        return Component.literal(name).withStyle(style -> style.withColor(0x8C8273))
+                .append(Component.literal(value).withStyle(style -> style.withColor(0xD8CFB8)));
     }
 
     private void onDamage(LivingIncomingDamageEvent event) {
@@ -180,8 +178,8 @@ public class WeaponMastery {
 
         int g = grade(progress(after)[0]);
         if (g > grade(progress(before)[0])) {
-            player.sendSystemMessage(fancy("✦ GRADE UP! ✦ ", g, true)
-                    .append(weapon.getHoverName().copy().withStyle(GRADES[g - 1].color()))
+            player.sendSystemMessage(fancy("— GRADE UP — ", g, true)
+                    .append(weapon.getHoverName().copy().withStyle(style -> style.withColor(GRADES[g - 1].from())))
                     .append(Component.literal(" is now ").withStyle(ChatFormatting.GRAY))
                     .append(fancy(GRADES[g - 1].name(), g, true)));
         }
@@ -216,7 +214,7 @@ public class WeaponMastery {
         List<Component> tooltip = event.getToolTip();
         if (tooltip.isEmpty()) return;
         tooltip.set(0, fancy(stack.getHoverName().getString(), grade(progress(xp)[0]), true));
-        tooltip.addAll(1, describe(xp));
+        tooltip.addAll(describe(xp));
     }
 
     private void onCommands(RegisterCommandsEvent event) {
